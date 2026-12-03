@@ -1,0 +1,265 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Gesture Recognition</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #eef2ff;
+            text-align: center;
+            padding: 30px;
+        }
+
+        .container {
+            background: white;
+            max-width: 650px;
+            margin: auto;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px #aaa;
+        }
+
+        h1 {
+            color: #3730a3;
+        }
+
+        input {
+            margin: 20px;
+            padding: 12px;
+        }
+
+        button {
+            background: #4f46e5;
+            color: white;
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        button:hover {
+            background: #312e81;
+        }
+
+        #preview {
+            max-width: 300px;
+            max-height: 300px;
+            margin: 20px auto;
+            border-radius: 12px;
+            display: none;
+        }
+
+        #result {
+            font-size: 24px;
+            font-weight: bold;
+            color: green;
+            margin: 20px;
+        }
+
+        .prediction {
+            background: #f3f4f6;
+            padding: 12px;
+            margin: 10px;
+            border-radius: 8px;
+            text-align: left;
+        }
+
+        .bar-bg {
+            background: #ddd;
+            border-radius: 10px;
+            height: 10px;
+            margin-top: 8px;
+        }
+
+        .bar {
+            background: #4f46e5;
+            height: 10px;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>AI Gesture Recognition System</h1>
+
+    <p>Upload a hand gesture image to identify the gesture.</p>
+
+    <input type="file" id="imageUpload" accept="image/*">
+
+    <br>
+
+    <img id="preview" alt="Uploaded gesture">
+
+    <br>
+
+    <button onclick="predictImage()">Predict Gesture</button>
+
+    <h2>Prediction Result</h2>
+
+    <div id="result">Upload an image to start.</div>
+
+    <h3>Confidence Scores</h3>
+
+    <div id="label-container"></div>
+
+    <p id="status"></p>
+
+</div>
+
+<script>
+
+const URL = "https://teachablemachine.withgoogle.com/models/zEU_6mx3E/";
+
+let model;
+let uploadedImage = null;
+
+// Load trained model
+async function loadModel() {
+    try {
+        document.getElementById("status").innerText =
+            "Loading AI model...";
+
+        model = await tmImage.load(
+            URL + "model.json",
+            URL + "metadata.json"
+        );
+
+        document.getElementById("status").innerText =
+            "AI model loaded successfully!";
+
+    } catch (error) {
+        console.error(error);
+        document.getElementById("status").innerText =
+            "Unable to load model. Check your internet connection.";
+    }
+}
+
+// Image upload and preview
+document.getElementById("imageUpload").addEventListener(
+    "change", function(event) {
+
+        const file = event.target.files[0];
+
+        if (!file) return;
+
+        if (!file.type.startsWith("image/")) {
+            alert("Please select a valid image.");
+            return;
+        }
+
+        const reader = new FileReader();
+
+        reader.onload = function(e) {
+
+            const preview = document.getElementById("preview");
+
+            preview.onload = function() {
+                uploadedImage = preview;
+            };
+
+            preview.src = e.target.result;
+            preview.style.display = "block";
+
+            document.getElementById("result").innerText =
+                "Image uploaded. Click Predict Gesture.";
+
+            document.getElementById("label-container").innerHTML = "";
+        };
+
+        reader.readAsDataURL(file);
+    }
+);
+
+// Predict uploaded image
+async function predictImage() {
+
+    if (!model) {
+        alert("AI model is still loading. Please wait.");
+        return;
+    }
+
+    if (!uploadedImage || !uploadedImage.complete ||
+        uploadedImage.naturalWidth === 0) {
+        alert("Please upload an image first.");
+        return;
+    }
+
+    try {
+
+        document.getElementById("result").innerText =
+            "Predicting...";
+
+        const predictions = await model.predict(uploadedImage);
+
+        predictions.sort((a, b) =>
+            b.probability - a.probability
+        );
+
+        const highest = predictions[0];
+
+        document.getElementById("result").innerText =
+            highest.className + " - " +
+            (highest.probability * 100).toFixed(2) + "%";
+
+        const container =
+            document.getElementById("label-container");
+
+        container.innerHTML = "";
+
+        predictions.forEach(p => {
+
+            const percentage =
+                (p.probability * 100).toFixed(2);
+
+            const div = document.createElement("div");
+
+            div.className = "prediction";
+
+            const title = document.createElement("strong");
+            title.textContent = p.className;
+
+            const score = document.createElement("span");
+            score.style.float = "right";
+            score.textContent = percentage + "%";
+
+            const background = document.createElement("div");
+            background.className = "bar-bg";
+
+            const bar = document.createElement("div");
+            bar.className = "bar";
+            bar.style.width = percentage + "%";
+
+            background.appendChild(bar);
+            div.appendChild(title);
+            div.appendChild(score);
+            div.appendChild(background);
+
+            container.appendChild(div);
+        });
+
+    } catch (error) {
+        console.error(error);
+        document.getElementById("result").innerText =
+            "Prediction failed. Please try another image.";
+    }
+}
+
+// Load model when page opens
+loadModel();
+
+</script>
+
+</body>
+</html>
